@@ -19,31 +19,67 @@ composer require klsoft/yii3-authz
 Example:
 
 ```php
-use Yiisoft\Session\Session;
-use Yiisoft\Session\SessionInterface;
+//config/common/di/application.php
 use Yiisoft\Auth\IdentityRepositoryInterface;
-use Yiisoft\Definitions\Reference;
-use Yiisoft\Auth\AuthenticationMethodInterface;
-use Yiisoft\User\Method\WebAuth;
 
 return [
     // ...
-    SessionInterface::class => [
-        'class' => Session::class,
-        '__construct()' => [
-            $params['session']['options'] ?? [],
-            $params['session']['handler'] ?? null,
+    IdentityRepositoryInterface::class => IdentityRepository::class,
+];
+```
+
+```php
+//config/web/params.php
+use Yiisoft\Yii\Auth\Session\Login\Cookie\ForceAddCookiePolicy;
+
+return [
+    'yiisoft/yii-auth-session' => [
+        'cookieLogin' => [
+            'forceAddCookiePolicy' => ForceAddCookiePolicy::AfterLogin,
+            'encryptorKey' => 'your-secret-random-string', // secret key to encrypt the auto-login cookie value, set it to `null` to store it unencrypted
+            'signerKey' => null, // secret key to sign the auto-login cookie value, set it to `null` to store it unsigned
         ],
     ],
-    IdentityRepositoryInterface::class => IdentityRepository::class,
-    CurrentUser::class => [
-        'withSession()' => [Reference::to(SessionInterface::class)]
-    ],
-    AuthenticationMethodInterface::class => WebAuth::class,
 ];
 ```
 
 ### 2. [Configure](https://yiisoft.github.io/docs/guide/security/authorization.html#configuring-rbac) RBAC
+
+Example:
+
+```php
+use Yiisoft\Rbac\ItemsStorageInterface;
+use Yiisoft\Rbac\AssignmentsStorageInterface;
+use Yiisoft\Rbac\ManagerInterface;
+use Yiisoft\Rbac\Php\ItemsStorage;
+use Yiisoft\Rbac\Php\AssignmentsStorage;
+use Yiisoft\Access\AccessCheckerInterface;
+use Yiisoft\Yii\Auth\Session\AuthManager;
+
+return [
+    // ...
+    ItemsStorageInterface::class => [
+        'class' => ItemsStorage::class,
+        '__construct()' => [
+            'filePath' => $params['rbacItemsStorageFilePath']
+        ]
+    ],
+    AssignmentsStorageInterface::class => [
+        'class' => AssignmentsStorage::class,
+        '__construct()' => [
+            'filePath' => $params['rbacAssignmentsStorageFilePath']
+        ]
+    ],
+    AccessCheckerInterface::class => ManagerInterface::class,
+
+    AuthManager::class => [
+        'withAccessChecker()' => [Reference::to(AccessCheckerInterface::class)],
+        'reset' => function () {
+            $this->clear();
+        },
+    ],
+];
+```
 
 ### 3. Add the forbidden URL to param.php
 
@@ -118,14 +154,14 @@ use Klsoft\Yii3Authz\Permission;
 
 final class PostController
 {
-    public function __construct(private PostPresenterInterface $postPresenter)
+    public function __construct(private PostRepositoryInterface $postRepository)
     {
     }
 
     #[Permission('createPost')]
     public function create(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->postPresenter->createPost($request);
+        // ...
     }
 }
 ```
@@ -144,8 +180,8 @@ Example of a permission with an executing  parameter value that would be passed 
     'updatePost',   
     ['post' => [  
         '__container_entry_identifier',  
-        PostPresenterInterface::class,  
-        'getPost',  
+        PostRepositoryInterface::class,  
+        'find',  
         ['__request']]  
     ]  
 )]

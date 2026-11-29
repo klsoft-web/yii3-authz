@@ -13,7 +13,7 @@ use Psr\Container\ContainerInterface;
 use Yiisoft\Http\Status;
 use Klsoft\Yii3Authz\Permission;
 use Yiisoft\Router\UrlMatcherInterface;
-use Yiisoft\User\CurrentUser;
+use Yiisoft\Yii\Auth\Session\AuthManager;
 
 class Authorization implements MiddlewareInterface
 {
@@ -21,7 +21,7 @@ class Authorization implements MiddlewareInterface
 
     public function __construct(
         private string                   $forbiddenUrl,
-        private CurrentUser              $currentUser,
+        private AuthManager              $authManager,
         private UrlMatcherInterface      $matcher,
         private ResponseFactoryInterface $responseFactory,
         private ContainerInterface       $container
@@ -129,7 +129,7 @@ class Authorization implements MiddlewareInterface
             $permissions = explode('|', $actionPermission->name);
             $canOr = false;
             foreach ($permissions as $permission) {
-                if ($this->currentUser->can($permission, $actionPermission->params)) {
+                if ($this->authManager->can($permission, $actionPermission->params)) {
                     $canOr = true;
                     break;
                 }
